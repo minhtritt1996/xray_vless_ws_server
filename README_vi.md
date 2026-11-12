@@ -149,6 +149,7 @@ WEBHOOK_URL=
 * **`WS_HOST`**: Tên miền riêng cấu hình trên Cloudflare Tunnel, hoặc để `trycloudflare.com` nếu dùng tunnel tạm thời.
 * **`TRANSPORT`**: `websocket`, `xhttp`, hoặc `websocket,xhttp` để chạy song song cả hai. Xem thêm mục [So Sánh Giao Thức](#so-sánh-giao-thức-websocket-vs-xhttp) ở trên. Ở chế độ song song, cả hai giao thức được tự động phân luồng (demux) trên cùng một port/path công khai — không cần cấu hình thêm gì phía Cloudflare.
 * **`XHTTP_MODE`**: `packet-up` (khuyên dùng, tương thích CDN tốt nhất), `stream-up`, hoặc `stream-one`. Chỉ có tác dụng khi `TRANSPORT` có chứa `xhttp`.
+* **`XHTTP_PADDING_OBFS`** / **`XHTTP_PADDING_BYTES`** / **`XHTTP_PADDING_KEY`** / **`XHTTP_PADDING_HEADER`** / **`XHTTP_PADDING_PLACEMENT`** / **`XHTTP_PADDING_METHOD`**: padding obfs cho xHTTP (`xPaddingObfsMode`). Mặc định: `true`, `100-500`, `_cb`, `X-Request-Id`, `header`, `tokenish`. Áp dụng cho inbound server và được nhúng (`extra` + `x_padding_bytes`) vào link được tạo. Đặt `XHTTP_PADDING_OBFS=false` để tắt.
 * **`TUNNEL_TOKEN`**: Token của Cloudflare Tunnel nếu bạn muốn dùng Domain riêng cố định. Để trống nếu muốn dùng tunnel miễn phí ngẫu nhiên.
 * **`ENABLE_WARP`**: Đặt `true` để bật WARP làm outbound cho Xray (qua `wgcf`).
 * **`WEBHOOK_URL`**: Đường dẫn webhook tùy chọn để nhận thông tin cấu hình link sau khi khởi tạo thành công.

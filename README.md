@@ -151,6 +151,7 @@ WEBHOOK_URL=
 * **`WS_HOST`**: Custom domain for your Named Tunnel, or `trycloudflare.com` for quick temporary tunnels.
 * **`TRANSPORT`**: `websocket`, `xhttp`, or `websocket,xhttp` to run both at once. See [Transport Comparison](#transport-comparison-websocket-vs-xhttp) above. Dual mode transparently demuxes both transports over the same public port/path — no extra Cloudflare configuration needed.
 * **`XHTTP_MODE`**: `packet-up` (recommended, most CDN-compatible), `stream-up`, or `stream-one`. Only used when `TRANSPORT` includes `xhttp`.
+* **`XHTTP_PADDING_OBFS`** / **`XHTTP_PADDING_BYTES`** / **`XHTTP_PADDING_KEY`** / **`XHTTP_PADDING_HEADER`** / **`XHTTP_PADDING_PLACEMENT`** / **`XHTTP_PADDING_METHOD`**: xHTTP padding obfuscation (`xPaddingObfsMode`). Defaults: `true`, `100-500`, `_cb`, `X-Request-Id`, `header`, `tokenish`. Applied to the server inbound and embedded (`extra` + `x_padding_bytes`) in the generated links. Set `XHTTP_PADDING_OBFS=false` to disable.
 * **`TUNNEL_TOKEN`**: Cloudflare Tunnel Token for persistent custom domain setup. Leave blank to use free temporary `trycloudflare.com` URLs.
 * **`ENABLE_WARP`**: Set to `true` to route Xray outbound through Cloudflare WARP (via `wgcf`).
 * **`WEBHOOK_URL`**: Optional endpoint to receive connection payloads upon tunnel initialization.

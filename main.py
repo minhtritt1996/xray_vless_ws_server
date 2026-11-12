@@ -36,6 +36,12 @@ def main():
         "WS_HOST": "trycloudflare.com",
         "TRANSPORT": "websocket,xhttp",
         "XHTTP_MODE": "auto",
+        "XHTTP_PADDING_OBFS": "true",
+        "XHTTP_PADDING_BYTES": "100-500",
+        "XHTTP_PADDING_KEY": "_cb",
+        "XHTTP_PADDING_HEADER": "X-Request-Id",
+        "XHTTP_PADDING_PLACEMENT": "header",
+        "XHTTP_PADDING_METHOD": "tokenish",
         "ENABLE_WARP": "false",
         "WEBHOOK_URL": "",
         "DEBUG_MODE": "false",
@@ -163,6 +169,30 @@ def main():
         print(f"[!] Unknown XHTTP_MODE '{XHTTP_MODE}', falling back to 'auto'.")
         XHTTP_MODE = "auto"
 
+    # xHTTP padding obfuscation (xPaddingObfsMode). Server and client must use
+    # identical values, so the same settings are also embedded in the generated
+    # VLESS links (see build_xhttp_extra()).
+    XHTTP_PADDING_OBFS = get_os_env("XHTTP_PADDING_OBFS").strip().lower() in ("1", "true", "yes", "on")
+    XHTTP_PADDING_BYTES = get_os_env("XHTTP_PADDING_BYTES").strip() or "100-500"
+    XHTTP_PADDING_KEY = get_os_env("XHTTP_PADDING_KEY").strip() or "_cb"
+    XHTTP_PADDING_HEADER = get_os_env("XHTTP_PADDING_HEADER").strip() or "X-Request-Id"
+    XHTTP_PADDING_PLACEMENT = (get_os_env("XHTTP_PADDING_PLACEMENT").strip() or "header").lower()
+    XHTTP_PADDING_METHOD = (get_os_env("XHTTP_PADDING_METHOD").strip() or "tokenish").lower()
+
+    def build_xhttp_extra():
+        """Client-side `extra` object (shared by the vless:// link). Empty dict if obfs is off."""
+        if not XHTTP_PADDING_OBFS:
+            return {}
+        return {
+            "mode": XHTTP_MODE,
+            "xPaddingBytes": XHTTP_PADDING_BYTES,
+            "xPaddingHeader": XHTTP_PADDING_HEADER,
+            "xPaddingKey": XHTTP_PADDING_KEY,
+            "xPaddingMethod": XHTTP_PADDING_METHOD,
+            "xPaddingObfsMode": True,
+            "xPaddingPlacement": XHTTP_PADDING_PLACEMENT,
+        }
+
     # Parse multi-port configuration
     # Supported formats: "8888" (defaults to 0.0.0.0), "127.0.0.1:8888",
     # "0.0.0.0:443,0.0.0.0:80", and bracketed IPv6 like "[::1]:8888" or "[::]:443"
@@ -284,13 +314,23 @@ def main():
     # =========================================
     def build_stream_settings(transport):
         if transport == "xhttp":
+            xhttp_settings = {
+                "path": WS_PATH,
+                "mode": XHTTP_MODE
+            }
+            if XHTTP_PADDING_OBFS:
+                xhttp_settings.update({
+                    "xPaddingBytes": XHTTP_PADDING_BYTES,
+                    "xPaddingObfsMode": True,
+                    "xPaddingKey": XHTTP_PADDING_KEY,
+                    "xPaddingHeader": XHTTP_PADDING_HEADER,
+                    "xPaddingPlacement": XHTTP_PADDING_PLACEMENT,
+                    "xPaddingMethod": XHTTP_PADDING_METHOD
+                })
             return {
                 "network": "xhttp",
                 "security": "none",
-                "xhttpSettings": {
-                    "path": WS_PATH,
-                    "mode": XHTTP_MODE
-                }
+                "xhttpSettings": xhttp_settings
             }
         return {
             "network": "ws",
@@ -715,6 +755,18 @@ def main():
             mode_param = ""
             alpn_param_tls = ""
 
+        # xHTTP padding obfs: `extra` JSON + x_padding_bytes (same layout as common clients)
+        xhttp_extra = build_xhttp_extra()
+        xhttp_padding_param = ""
+        if xhttp_extra:
+            extra_json = json.dumps(xhttp_extra, separators=(",", ":"))
+            xhttp_padding_param = (
+                f"&extra={urllib.parse.quote(extra_json, safe='')}"
+                f"&x_padding_bytes={urllib.parse.quote(XHTTP_PADDING_BYTES, safe='')}"
+            )
+        if net_type == "xhttp":
+            mode_param += xhttp_padding_param
+
         # vless ech format: <domain>+<dns>
         ech_param = urllib.parse.quote(WS_HOST + '+' + DNSECH, safe='') if DNSECH else ""
 
@@ -736,7 +788,7 @@ def main():
             if DUAL_TRANSPORT:
                 payloads.extend([
                     f"vless://{uuid_str}@{sni}:443?type=ws&encryption=none&security=tls&ech={ech_param}&path={encoded_path}&host={tunnel_host_info}&sni={tunnel_host_info}#{encoded_remark}%20WS",
-                    f"vless://{uuid_str}@{sni}:443?type=xhttp&encryption=none&security=tls&ech={ech_param}&path={encoded_path}&host={tunnel_host_info}&sni={tunnel_host_info}&mode={XHTTP_MODE}&alpn=h3%2Ch2#{encoded_remark}%20XHTTP",
+                    f"vless://{uuid_str}@{sni}:443?type=xhttp&encryption=none&security=tls&ech={ech_param}&path={encoded_path}&host={tunnel_host_info}&sni={tunnel_host_info}&mode={XHTTP_MODE}&alpn=h3%2Ch2{xhttp_padding_param}#{encoded_remark}%20XHTTP",
                 ])
             else:
                 payloads.extend([
@@ -763,6 +815,7 @@ def main():
             "wspath": ws_path,
             "transport": TRANSPORTS if DUAL_TRANSPORT else TRANSPORT,
             "xhttp_mode": XHTTP_MODE if "xhttp" in TRANSPORTS else None,
+            "xhttp_padding_obfs": build_xhttp_extra() if "xhttp" in TRANSPORTS else None,
             "start_time": START_TIME,
         }
 
